@@ -15,6 +15,21 @@ from .mojo_transaction import Transaction
 
 logger = logging.getLogger(__name__)
 
+PAYMENT_TABLES = ("completed_payments", "payment_items")
+
+
+def _table_count(payments_db: Transaction, table_name: str) -> int:
+    """
+    Count the rows in one table of the payments database
+
+    :param payments_db: Transaction object for the payments database
+    :param table_name: Name of the table to count
+
+    :return: Number of rows, or 0 if the table does not exist yet
+    """
+    payments_db.set_table(table_name)
+    return payments_db.count()
+
 
 class Download:
     """A class for managing Membermojo downloads"""
@@ -163,7 +178,9 @@ class Download:
 
         # Download Payment Data
         payments_db = Transaction(payments_db_path, db_key)
-        payment_start = payments_db.count()
+        payment_start = {
+            name: _table_count(payments_db, name) for name in PAYMENT_TABLES
+        }
 
         # Download both tables into the same DB
         payments_db.download_csv(
@@ -173,10 +190,15 @@ class Download:
             self.session, self.url.payment_items, table_name="payment_items"
         )
 
-        payment_added = payments_db.count() - payment_start
-        logger.info(
-            "Payment Database: Total: %s, Added: %s", payments_db.count(), payment_added
-        )
+        # Count each table on its own, so the view's extra rows are not mixed in
+        for name in PAYMENT_TABLES:
+            total = _table_count(payments_db, name)
+            logger.info(
+                "%s: Total: %s, Added: %s",
+                name,
+                total,
+                total - payment_start[name],
+            )
 
         # Link Payment Items to Completed Payments
         payments_db.link_items()

@@ -453,6 +453,59 @@ def diff_tables(
     ]
 
 
+def _is_unique_key(conn: sqlite3_builtin.Connection, table: str, key: str) -> bool:
+    """
+    Return True if every row in table has a distinct, non-null value for key
+
+    :param conn: sqlite connection holding table
+    :param table: name of the table to check
+    :param key: column to check for uniqueness
+
+    :return: True if the column is unique in table
+    """
+    row = conn.execute(
+        f"SELECT COUNT(*) = COUNT(DISTINCT {quote_name(key)}) FROM {quote_name(table)}"
+    ).fetchone()
+    return bool(row[0])
+
+
+def _full_row_diff_sql(
+    new_q: str, old_q: str, cols: list[str], preview_cols: list[str]
+) -> str:
+    """
+    Build a diff that compares whole rows, for tables whose key is not unique
+
+    Rows are matched on all common columns, so a payment with several items is
+    compared item by item rather than cross-matched. Rows only in the new table
+    are 'added', rows only in the old table are 'deleted'. Nothing is 'changed':
+    a changed item shows as one 'deleted' and one 'added' row.
+
+    :param new_q: quoted name of the new table
+    :param old_q: quoted name of the old table
+    :param cols: all common columns, used to match whole rows
+    :param preview_cols: columns to return, key first
+
+    :return: SQL returning (diff_type, preview columns...)
+    """
+    all_cols = ", ".join(quote_name(c) for c in cols)
+    preview = ", ".join(quote_name(c) for c in preview_cols)
+    return f"""
+        WITH
+            added AS (
+                SELECT 'added' AS diff_type, {preview}
+                FROM (SELECT {all_cols} FROM {new_q} EXCEPT SELECT {all_cols} FROM {old_q})
+            ),
+            deleted AS (
+                SELECT 'deleted' AS diff_type, {preview}
+                FROM (SELECT {all_cols} FROM {old_q} EXCEPT SELECT {all_cols} FROM {new_q})
+            )
+        SELECT * FROM added
+        UNION ALL
+        SELECT * FROM deleted
+        ORDER BY {quote_name(preview_cols[0])};
+        """
+
+
 def _generate_sql_diff(
     conn: sqlite3_builtin.Connection,
     *,
@@ -463,7 +516,9 @@ def _generate_sql_diff(
     """
     Generate a diff between two tables using standard SQLite features
 
-    - Uses rowid as the primary key for joining
+    - Joins on key when it is unique in both tables, reporting 'changed' rows
+    - Falls back to whole-row comparison when the key repeats (e.g. item rows
+      for one payment), so no rows are cross-matched
     - Returned row shape:
             (diff_type, preview_col1, preview_col2, preview_col3, ...)
 
@@ -514,6 +569,12 @@ def _generate_sql_diff(
 
     # Preview columns (key first, then others for readability)
     preview_cols = [key] + non_key_cols[:5]
+
+    if not (
+        _is_unique_key(conn, new_table, key) and _is_unique_key(conn, old_table, key)
+    ):
+        sql = _full_row_diff_sql(new_q, old_q, common_cols, preview_cols)
+        return list(conn.execute(sql))
 
     new_preview = ", ".join(f"n.{quote_name(c)}" for c in preview_cols)
     old_preview = ", ".join(f"o.{quote_name(c)}" for c in preview_cols)
