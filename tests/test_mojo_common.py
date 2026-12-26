@@ -2,6 +2,7 @@
 Tests for the MojoSkel base-class methods
 """
 
+import logging
 from datetime import date
 from decimal import Decimal
 from unittest import mock
@@ -111,6 +112,32 @@ def test_get_row_multi_daterange(tmp_path):
         {"when": DateRange(date(2023, 1, 1), date(2023, 12, 31))}, only_one=False
     )
     assert {r.id for r in rows} == {1, 2}
+
+
+def test_get_row_multi_debug_logs_sql_and_values(tmp_path, caplog):
+    """
+    get_row_multi should log the SQL and its bound values, but only when debug is on
+    """
+    m = _mojo(tmp_path)
+    m.import_csv(
+        setup_mock_csv(
+            tmp_path,
+            "debug.csv",
+            [{"id": "1", "name": "Alice"}],
+        )
+    )
+
+    caplog.set_level(logging.DEBUG, logger="memberjojo.mojo_common")
+
+    m.get_row_multi({"name": "Alice"})
+    assert "Sql:" not in caplog.text
+    assert "Values:" not in caplog.text
+
+    caplog.clear()
+    m.debug = True
+    m.get_row_multi({"name": "Alice"})
+    assert "Sql:" in caplog.text
+    assert "Values: ['Alice']" in caplog.text
 
 
 def test_download_csv_populates_and_diffs(tmp_path):

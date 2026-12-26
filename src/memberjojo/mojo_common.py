@@ -685,6 +685,7 @@ class MojoSkel:
         base_query = f'SELECT * FROM {quote_name(self.table_name)} WHERE {" AND ".join(conditions)}'
         if self.debug:
             logger.debug("Sql: %r", base_query)
+            logger.debug("Values: %r", values)
 
         if only_one:
             query = base_query + " LIMIT 1"
