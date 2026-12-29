@@ -118,3 +118,12 @@ def test_members_invalid_state(url):
     """
     with pytest.raises(ValueError, match="Invalid member state"):
         url.members("bogus")
+
+
+def test_quick_renew_url():
+    """
+    The quick renew page is addressed by membermojo id
+    """
+    assert URL("myshortname").quick_renew(123) == (
+        "https://membermojo.co.uk/myshortname/membership/member/quick_renew/123"
+    )

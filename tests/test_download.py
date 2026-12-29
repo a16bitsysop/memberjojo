@@ -331,3 +331,21 @@ def test_download_membermojo(download):
             download.session, download.url.payment_items, table_name="payment_items"
         )
         mock_payments.link_items.assert_called_once()
+
+
+@pytest.mark.parametrize("exists, expected", [(True, ["first", "second"]), (False, [])])
+def test_download_pending_payments(download, exists, expected):
+    """
+    Pending payments are returned as a list, empty when the CSV is empty
+    """
+    with mock.patch("memberjojo.download.Transaction") as transaction:
+        pending_db = transaction.return_value
+        pending_db.table_exists.return_value = exists
+        pending_db.__iter__.return_value = iter(["first", "second"])
+
+        assert download.download_pending_payments() == expected
+
+    transaction.assert_called_once_with(":memory:", "", table_name="pending_payments")
+    pending_db.download_csv.assert_called_once_with(
+        download.session, download.url.pending_payments
+    )

@@ -17,6 +17,20 @@ logger = logging.getLogger(__name__)
 
 PAYMENT_TABLES = ("completed_payments", "payment_items")
 
+# membermojo returns this page, rather than an error, when not logged in
+LOGIN_MARKER = "<mm2-loginpage"
+
+
+def is_login_page(html: str) -> bool:
+    """
+    Check whether membermojo returned the login page
+
+    :param html: The HTML of a page which needs a login
+
+    :return: True when it is the login page, so the session is not logged in
+    """
+    return LOGIN_MARKER in html
+
 
 def _table_count(payments_db: Transaction, table_name: str) -> int:
     """
@@ -91,7 +105,7 @@ class Download:
         # Attempt to access a protected page to verify login worked
         logger.info("Verifying login with: %s", self.url.test)
         verify_response = self.session.get(self.url.test)
-        if "<mm2-loginpage" in verify_response.text:
+        if is_login_page(verify_response.text):
             if email_verify:
                 logger.warning(
                     "📧 Authentication failed, triggering email verification"
@@ -151,6 +165,19 @@ class Download:
             if self.debug:
                 logger.debug("%s", response.text)
             raise ValueError("❌ Failed to submit login form.")
+
+    def download_pending_payments(self) -> list[Any]:
+        """
+        Download the pending payments.
+
+        They are imported into an in-memory database, so no table is kept between
+        runs.
+
+        :return: A list of pending payment rows, empty when there are none
+        """
+        pending_db = Transaction(":memory:", "", table_name="pending_payments")
+        pending_db.download_csv(self.session, self.url.pending_payments)
+        return list(pending_db) if pending_db.table_exists() else []
 
     def download_membermojo(
         self,

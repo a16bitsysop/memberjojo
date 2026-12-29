@@ -56,6 +56,16 @@ class URL:
         """Returns the URL for membership"""
         return self.make_url("membership")
 
+    def quick_renew(self, member_id: int) -> str:
+        """
+        return the admin quick renew page for a member
+
+        :param member_id: the membermojo id of the member
+
+        :return: url of the quick renew page
+        """
+        return f"{self.membership}/member/quick_renew/{member_id}"
+
     @property
     def completed_payments(self) -> str:
         """Returns the completed payments download URL"""

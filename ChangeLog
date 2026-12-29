@@ -1,4 +1,6 @@
 unreleased:
+  * add URL.quick_renew and download.is_login_page
+  * add Download.download_pending_payments
   * merge imports skip rows whose membermojo_id is already in the table
   * status and debug messages use logging (memberjojo.* loggers) instead of print
   * add count_rows, replacing run_count_query which took raw SQL
