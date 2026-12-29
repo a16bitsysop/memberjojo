@@ -1,4 +1,4 @@
-unreleased:
+4.2.2:
   * add URL.quick_renew and download.is_login_page
   * add Download.download_pending_payments
   * merge imports skip rows whose membermojo_id is already in the table
