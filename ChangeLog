@@ -1,3 +1,5 @@
+4.2.3:
+  * get_mojo_name matches no member when several share an initial and surname
 4.2.2:
   * add URL.quick_renew and download.is_login_page
   * add Download.download_pending_payments

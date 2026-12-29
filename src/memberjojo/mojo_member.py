@@ -253,21 +253,25 @@ class Member(MojoSkel):
         """
         Lookup Initial and last_name in the member database, return found name or none
 
+        None is also returned when members with different names share both.
+
         :param letter: initial to search for
         :param last_name: last name to search for
 
         :return: Name on membermojo or None
         """
         sql = f"""
-                SELECT "first_name", "last_name"
+                SELECT DISTINCT "first_name", "last_name"
                 FROM {quote_name(self.table_name)}
                 WHERE "first_name" LIKE ? || '%' COLLATE NOCASE
                     AND "last_name" = ? COLLATE NOCASE
-                LIMIT 1
+                LIMIT 2
         """
         self.cursor.execute(sql, (letter, last_name))
-        row = self.cursor.fetchone()
-        return (row["first_name"], row["last_name"]) if row else None
+        rows = self.cursor.fetchall()
+        if len(rows) != 1:
+            return None
+        return (rows[0]["first_name"], rows[0]["last_name"])
 
     def get_mojo_name(
         self, full_name: str, found_error: bool = False

@@ -476,3 +476,18 @@ def test_passes_name_guards(input_first, input_last, cand_first, cand_last, expe
     assert (
         _passes_name_guards(input_first, input_last, cand_first, cand_last) is expected
     )
+
+
+def test_initial_shared_by_two_members_matches_neither(tmp_path, db_path):
+    """
+    An initial and surname shared by two members does not pick one of them
+    """
+    rows = get_sample_members()
+    rows.append(
+        {**rows[0], "Member number": "3", "First name": "James", "membermojo ID": "9"}
+    )
+    members = Member(db_path, "Needs a Password")
+    members.import_csv(setup_mock_csv(tmp_path, "initials.csv", rows))
+
+    assert members.get_mojo_name("J Doe") is None
+    assert members.get_mojo_name("John Doe") == ("John", "Doe")
